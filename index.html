@@ -202,6 +202,87 @@
             transition-duration: 80ms;
         }
 
+        .cookie.is-clicked {
+            animation: cookie-bounce 280ms cubic-bezier(0.2, 0.85, 0.32, 1.25);
+        }
+
+        @keyframes cookie-bounce {
+            0% {
+                transform: scale(1);
+            }
+            28% {
+                transform: scale(0.86, 0.92) rotate(-2deg);
+            }
+            58% {
+                transform: scale(1.12, 1.04) rotate(2deg);
+            }
+            78% {
+                transform: scale(0.97, 1) rotate(-1deg);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .cookie-gain,
+        .cookie-crumb {
+            position: absolute;
+            z-index: 5;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .cookie-gain {
+            color: #fff5cf;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.35rem;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            text-shadow:
+                0 2px 0 #b86f2d,
+                2px 0 0 #8a4e31,
+                -2px 0 0 #8a4e31;
+            animation: cookie-gain 650ms ease-out forwards;
+        }
+
+        @keyframes cookie-gain {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, 4px) scale(0.7);
+            }
+            18% {
+                opacity: 1;
+                transform: translate(-50%, -8px) scale(1.15);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -58px) scale(0.95);
+            }
+        }
+
+        .cookie-crumb {
+            width: 8px;
+            height: 8px;
+            border: 2px solid #6d3d20;
+            background: #edb65f;
+            box-shadow: 2px 2px 0 rgba(112, 64, 42, 0.16);
+            animation: crumb-pop 480ms cubic-bezier(0.12, 0.75, 0.25, 1) forwards;
+        }
+
+        @keyframes crumb-pop {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(0.8) rotate(0deg);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(
+                    calc(-50% + var(--crumb-x)),
+                    calc(-50% + var(--crumb-y))
+                ) scale(0.35) rotate(var(--crumb-rotate));
+            }
+        }
+
         .cookie svg {
             display: block;
             width: 100%;
@@ -642,6 +723,17 @@
                 scroll-behavior: auto !important;
                 transition-duration: 0.01ms !important;
             }
+
+            .cookie.is-clicked,
+            .cookie-gain,
+            .cookie-crumb {
+                animation: none;
+            }
+
+            .cookie-gain,
+            .cookie-crumb {
+                display: none;
+            }
         }
     </style>
 </head>
@@ -977,11 +1069,65 @@
             updateDisplay();
         }
 
+        function animateCookieClick(event) {
+            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+            cookie.classList.remove("is-clicked");
+            void cookie.offsetWidth;
+            cookie.classList.add("is-clicked");
+            window.setTimeout(() => cookie.classList.remove("is-clicked"), 300);
+
+            const cookieArea = cookie.closest(".cookie-area");
+            const areaRect = cookieArea.getBoundingClientRect();
+            const cookieRect = cookie.getBoundingClientRect();
+            const hasPointerPosition = event.clientX > 0 || event.clientY > 0;
+            const originX = hasPointerPosition
+                ? event.clientX - areaRect.left
+                : cookieRect.left - areaRect.left + cookieRect.width / 2;
+            const originY = hasPointerPosition
+                ? event.clientY - areaRect.top
+                : cookieRect.top - areaRect.top + cookieRect.height / 2;
+
+            const gain = document.createElement("span");
+            gain.className = "cookie-gain";
+            gain.textContent = "+1";
+            gain.style.left = `${originX}px`;
+            gain.style.top = `${originY - 18}px`;
+            cookieArea.append(gain);
+            gain.addEventListener("animationend", () => gain.remove(), { once: true });
+            window.setTimeout(() => gain.remove(), 700);
+
+            const directions = [
+                [-46, -30, "-55deg"],
+                [-28, -58, "70deg"],
+                [8, -52, "-35deg"],
+                [38, -34, "120deg"],
+                [48, 4, "-80deg"],
+                [-52, 8, "45deg"]
+            ];
+
+            directions.forEach(([x, y, rotation], index) => {
+                const crumb = document.createElement("span");
+                crumb.className = "cookie-crumb";
+                crumb.style.left = `${originX}px`;
+                crumb.style.top = `${originY}px`;
+                crumb.style.setProperty("--crumb-x", `${x + (index % 2 ? 4 : -4)}px`);
+                crumb.style.setProperty("--crumb-y", `${y}px`);
+                crumb.style.setProperty("--crumb-rotate", rotation);
+                cookieArea.append(crumb);
+                crumb.addEventListener("animationend", () => crumb.remove(), { once: true });
+                window.setTimeout(() => crumb.remove(), 550);
+            });
+        }
+
         document.querySelector(".brand-mark").append(createPixelIcon("cookie"));
         document.querySelector(".shop-icon").append(createPixelIcon("shop"));
         buildings.forEach(createBuildingCard);
         loadGame();
-        cookie.addEventListener("click", addCookie);
+        cookie.addEventListener("click", (event) => {
+            addCookie();
+            animateCookieClick(event);
+        });
         saveButton.addEventListener("click", saveGame);
         window.setInterval(() => {
             if (cookiesPerSecond > 0) {
